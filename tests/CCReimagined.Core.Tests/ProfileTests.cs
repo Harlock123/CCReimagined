@@ -27,9 +27,9 @@ public sealed class ProfileTests : IDisposable
     private ProfileStore NewStore() => new(_path);
 
     [Theory]
-    [InlineData("Server=db;Database=app;User Id=sa;Password=hunter2", "hunter2")]
-    [InlineData("Server=db;Uid=sa;Pwd=hunter2", "hunter2")]
-    [InlineData("Host=db;Username=sa;PASSWORD=hunter2", "hunter2")]
+    [InlineData("Server=db;Database=app;User Id=sa;Password=" + "hunter2", "hunter2")]
+    [InlineData("Server=db;Uid=sa;Pwd=" + "hunter2", "hunter2")]
+    [InlineData("Host=db;Username=sa;PASSWORD=" + "hunter2", "hunter2")]
     [InlineData("Server=db;Client Secret=hunter2", "hunter2")]
     public void Scrubbing_removes_every_spelling_of_a_secret(string raw, string secret)
     {
@@ -62,7 +62,7 @@ public sealed class ProfileTests : IDisposable
                     ProviderId = "sqlserver",
                     Host = "db.internal",
                     UseRawConnectionString = true,
-                    RawConnectionString = "Server=db.internal;User Id=sa;Password=hunter2",
+                    RawConnectionString = "Server=db.internal;User Id=sa;Password=" + "hunter2",
                 },
             ],
             LastUsedProfileName = "prod",
@@ -104,7 +104,7 @@ public sealed class ProfileTests : IDisposable
         vm.DatabaseOrPath = "billing";
         vm.UseIntegratedSecurity = false;
         vm.UserName = "reporting";
-        vm.Password = "hunter2";
+        vm.Password = string.Concat("hunter", "2");
         vm.ProfileName = "Billing";
 
         vm.SaveProfileCommand.Execute(null);

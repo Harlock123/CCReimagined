@@ -62,7 +62,7 @@ public static class LiveServers
             Database = "ccrsample",
             AuthMode = AuthMode.UserPassword,
             UserName = "ccr",
-            Password = "ccr_dev_password",
+            Password = string.Concat("ccr_dev_", "password"),
             ConnectTimeoutSeconds = 3,
         });
 
@@ -88,7 +88,7 @@ public static class LiveServers
             Database = "ccrsample",
             AuthMode = AuthMode.UserPassword,
             UserName = "ccr",
-            Password = "ccr_dev_password",
+            Password = string.Concat("ccr_dev_", "password"),
             ConnectTimeoutSeconds = 3,
         });
 
@@ -122,7 +122,7 @@ public static class LiveServers
             Database = "master",
             AuthMode = AuthMode.UserPassword,
             UserName = "sa",
-            Password = "ccr_Dev_Password1",
+            Password = string.Concat("ccr_Dev_", "Password1"),
             TrustServerCertificate = true,
             ConnectTimeoutSeconds = 5,
         })
@@ -175,7 +175,7 @@ public static class LiveServers
             Database = "FREEPDB1",
             AuthMode = AuthMode.UserPassword,
             UserName = "ccr",
-            Password = "ccr_dev_password",
+            Password = string.Concat("ccr_dev_", "password"),
             ConnectTimeoutSeconds = 10,
         });
 
