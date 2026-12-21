@@ -5,7 +5,7 @@ using Microsoft.Data.SqlClient;
 
 namespace CCReimagined.Core.Providers;
 
-public sealed class SqlServerProvider : IDatabaseProvider
+public sealed partial class SqlServerProvider : IDatabaseProvider
 {
     public string Id => "sqlserver";
     public string DisplayName => "Microsoft SQL Server";

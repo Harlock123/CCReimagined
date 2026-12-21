@@ -4,7 +4,7 @@ using MySqlConnector;
 
 namespace CCReimagined.Core.Providers;
 
-public sealed class MySqlProvider : IDatabaseProvider
+public sealed partial class MySqlProvider : IDatabaseProvider
 {
     public string Id => "mysql";
     public string DisplayName => "MySQL / MariaDB";

@@ -248,4 +248,114 @@ public sealed class MainViewModelFlowTests : IAsyncLifetime
         Assert.Equal("1433", vm.Port);
         Assert.Equal("sqlserver", vm.SelectedCodegenProfile.Id);
     }
+
+    private async Task ExecuteAsync(string sql)
+    {
+        await using var cn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = _dbPath }.ConnectionString);
+        await cn.OpenAsync();
+        await using var cmd = cn.CreateCommand();
+        cmd.CommandText = sql;
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    [Fact]
+    public async Task Table_script_drops_re_creates_and_refills_the_selected_table()
+    {
+        await ExecuteAsync("INSERT INTO Member (LastName, ProgramCode) VALUES ('O''Brien', 'A1'), ('Zoë', NULL)");
+
+        var vm = ConnectedToSqlite();
+        await vm.ConnectCommand.ExecuteAsync(null);
+
+        vm.SelectedRelation = vm.Relations.First(r => r.Display == "Member");
+        await vm.PendingWork;
+        Assert.True(vm.CanScriptTable);
+
+        vm.IncludeRowInserts = true;
+        await vm.GenerateTableScriptCommand.ExecuteAsync(null);
+
+        Assert.False(vm.StatusIsError, vm.StatusMessage);
+        Assert.True(vm.HasTableScript);
+        Assert.Equal(3, vm.SelectedTabIndex);
+        Assert.Equal("Member.recreate.sql", vm.TableScriptFileName);
+        Assert.Contains("DROP TABLE IF EXISTS \"Member\";", vm.TableScript);
+        Assert.Contains("CREATE TABLE Member (", vm.TableScript);
+        Assert.Contains("VALUES (1, 'O''Brien', 'A1');", vm.TableScript);
+        Assert.Contains("VALUES (2, 'Zoë', NULL);", vm.TableScript);
+        Assert.Contains("2 row(s)", vm.StatusMessage);
+        Assert.Equal(SyntaxColorizer.SyntaxLanguage.MsSql, vm.ScriptLanguage);
+    }
+
+    [Fact]
+    public async Task Table_script_without_rows_leaves_the_inserts_out()
+    {
+        await ExecuteAsync("INSERT INTO Member (LastName) VALUES ('Watson')");
+
+        var vm = ConnectedToSqlite();
+        await vm.ConnectCommand.ExecuteAsync(null);
+        vm.SelectedRelation = vm.Relations.First(r => r.Display == "Member");
+        await vm.PendingWork;
+
+        await vm.GenerateTableScriptCommand.ExecuteAsync(null);
+
+        Assert.Contains("CREATE TABLE Member (", vm.TableScript);
+        Assert.DoesNotContain("INSERT INTO", vm.TableScript);
+    }
+
+    [Fact]
+    public async Task Table_script_goes_when_another_table_is_selected()
+    {
+        var vm = ConnectedToSqlite();
+        await vm.ConnectCommand.ExecuteAsync(null);
+        vm.SelectedRelation = vm.Relations.First(r => r.Display == "Member");
+        await vm.PendingWork;
+        await vm.GenerateTableScriptCommand.ExecuteAsync(null);
+        Assert.True(vm.HasTableScript);
+
+        // A script that drops Member must never sit beside Claim's columns.
+        vm.SelectedRelation = vm.Relations.First(r => r.Display == "Claim");
+        await vm.PendingWork;
+
+        Assert.False(vm.HasTableScript);
+        Assert.Equal("", vm.TableScript);
+    }
+
+    [Fact]
+    public async Task A_view_cannot_be_scripted()
+    {
+        await ExecuteAsync("CREATE VIEW MemberNames AS SELECT LastName FROM Member");
+
+        var vm = ConnectedToSqlite();
+        await vm.ConnectCommand.ExecuteAsync(null);
+        vm.SelectedRelation = vm.Relations.First(r => r.Display == "MemberNames");
+        await vm.PendingWork;
+
+        Assert.False(vm.CanScriptTable);
+
+        await vm.GenerateTableScriptCommand.ExecuteAsync(null);
+        Assert.True(vm.StatusIsError);
+        Assert.False(vm.HasTableScript);
+    }
+
+    [Fact]
+    public async Task A_row_limit_that_is_not_a_number_is_refused()
+    {
+        var vm = ConnectedToSqlite();
+        await vm.ConnectCommand.ExecuteAsync(null);
+        vm.SelectedRelation = vm.Relations.First(r => r.Display == "Member");
+        await vm.PendingWork;
+
+        vm.IncludeRowInserts = true;
+        vm.RowInsertLimit = "lots";
+        await vm.GenerateTableScriptCommand.ExecuteAsync(null);
+
+        Assert.True(vm.StatusIsError);
+        Assert.False(vm.HasTableScript);
+    }
+
+    [Theory]
+    [InlineData(null, "Orders", "Orders.recreate.sql")]
+    [InlineData("dbo", "Orders", "dbo.Orders.recreate.sql")]
+    [InlineData("sales", "a/b:c", "sales.a_b_c.recreate.sql")]
+    public void Script_file_names_are_safe_to_save(string? schema, string name, string expected) =>
+        Assert.Equal(expected, MainViewModel.ScriptFileName(new CCReimagined.Core.Model.TableRef(schema, name)));
 }

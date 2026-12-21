@@ -4,7 +4,7 @@ using Npgsql;
 
 namespace CCReimagined.Core.Providers;
 
-public sealed class PostgreSqlProvider : IDatabaseProvider
+public sealed partial class PostgreSqlProvider : IDatabaseProvider
 {
     public string Id => "postgresql";
     public string DisplayName => "PostgreSQL";

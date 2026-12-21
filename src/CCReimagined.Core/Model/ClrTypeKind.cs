@@ -94,4 +94,8 @@ public static class ClrTypeKindExtensions
     /// <summary>True when an integral kind can serve as a generated surrogate key.</summary>
     public static bool IsIntegral(this ClrTypeKind kind) =>
         kind is ClrTypeKind.Byte or ClrTypeKind.Int16 or ClrTypeKind.Int32 or ClrTypeKind.Int64;
+
+    /// <summary>True for every number kind, integral or not.</summary>
+    public static bool IsNumeric(this ClrTypeKind kind) =>
+        kind.IsIntegral() || kind is ClrTypeKind.Single or ClrTypeKind.Double or ClrTypeKind.Decimal;
 }

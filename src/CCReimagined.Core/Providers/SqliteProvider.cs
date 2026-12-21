@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 
 namespace CCReimagined.Core.Providers;
 
-public sealed class SqliteProvider : IDatabaseProvider
+public sealed partial class SqliteProvider : IDatabaseProvider
 {
     public string Id => "sqlite";
     public string DisplayName => "SQLite";

@@ -1,6 +1,8 @@
 using System.ComponentModel;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CCReimagined.App.ViewModels;
 
 namespace CCReimagined.App.Views;
@@ -12,6 +14,22 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContextChanged += (_, _) => Attach(DataContext as MainViewModel);
         Attach(DataContext as MainViewModel);
+
+        // The tab's editor is built the first time the tab is shown, so this waits for that.
+        TableScriptEditor.Loaded += (_, _) => TurnOffLinks(TableScriptEditor);
+    }
+
+    /// <summary>
+    /// The editor underneath marks URLs and email addresses as links, drawn in a dark blue that
+    /// barely shows on a dark theme. In a script they are values in INSERTs, not links.
+    /// </summary>
+    private static void TurnOffLinks(Control editor)
+    {
+        foreach (var inner in editor.GetVisualDescendants().OfType<AvaloniaEdit.TextEditor>())
+        {
+            inner.Options.EnableHyperlinks = false;
+            inner.Options.EnableEmailHyperlinks = false;
+        }
     }
 
     private MainViewModel? _viewModel;
@@ -31,7 +49,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Puts a freshly generated class at its first line.
+    /// Puts a freshly generated class or table script at its first line.
     ///
     /// The editor keeps the scroll position it had, so generating a second class left the
     /// viewport wherever the previous one was scrolled to — usually past the end of a shorter
@@ -39,7 +57,14 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(MainViewModel.GeneratedCode))
+        var editorName = e.PropertyName switch
+        {
+            nameof(MainViewModel.GeneratedCode) => nameof(GeneratedCodeEditor),
+            nameof(MainViewModel.TableScript) => nameof(TableScriptEditor),
+            _ => null,
+        };
+
+        if (editorName is null)
             return;
 
         // Generating also brings the output tab forward, and a tab's content is not built
@@ -49,7 +74,8 @@ public partial class MainWindow : Window
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (GeneratedCodeEditor is not { } editor || string.IsNullOrEmpty(editor.Text))
+                var editor = editorName == nameof(GeneratedCodeEditor) ? GeneratedCodeEditor : TableScriptEditor;
+                if (editor is null || string.IsNullOrEmpty(editor.Text))
                     return;
 
                 editor.CaretIndex = 0;

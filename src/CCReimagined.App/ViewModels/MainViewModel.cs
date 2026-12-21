@@ -11,8 +11,10 @@ using CCReimagined.Core.Codegen;
 using CCReimagined.Core.Model;
 using CCReimagined.Core.Profiles;
 using CCReimagined.Core.Providers;
+using CCReimagined.Core.Scripting;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SyntaxColorizer;
 
 namespace CCReimagined.App.ViewModels;
 
@@ -250,6 +252,46 @@ public partial class MainViewModel : ViewModelBase
 
     private const int SchemaTabIndex = 0;
     private const int OutputTabIndex = 2;
+    private const int TableScriptTabIndex = 3;
+
+    // ------------------------------------------------------------------ drop and re-create script
+
+    /// <summary>Adds an INSERT for each row, so running the script puts the data back too.</summary>
+    [ObservableProperty]
+    public partial bool IncludeRowInserts { get; set; }
+
+    /// <summary>The most rows to script. Blank or 0 scripts every row.</summary>
+    [ObservableProperty]
+    public partial string RowInsertLimit { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string TableScript { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string TableScriptFileName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasTableScript { get; set; }
+
+    /// <summary>A table is selected (a view can't be dropped and re-created) and nothing else is running.</summary>
+    public bool CanScriptTable => CurrentSchema?.Table.Kind == RelationKind.Table && IsConnected;
+
+    /// <summary>SyntaxColorizer has T-SQL and PL/SQL; T-SQL's keywords cover the other engines' DDL and INSERTs.</summary>
+    public SyntaxLanguage ScriptLanguage =>
+        SelectedProvider.Id == "oracle" ? SyntaxLanguage.OracleSql : SyntaxLanguage.MsSql;
+
+    partial void OnCurrentSchemaChanged(TableSchema? value)
+    {
+        OnPropertyChanged(nameof(CanScriptTable));
+
+        // A script names the table it drops; never leave one up beside a different table.
+        if (TableScript.Length > 0 && value?.Table != _scriptedTable)
+            ClearTableScript();
+    }
+
+    partial void OnIsConnectedChanged(bool value) => OnPropertyChanged(nameof(CanScriptTable));
+
+    private TableRef? _scriptedTable;
 
     // ------------------------------------------------------------------ derived UI state
 
@@ -436,6 +478,112 @@ public partial class MainViewModel : ViewModelBase
         {
             Fail($"Could not save: {ex.Message}");
         }
+    }
+
+    [RelayCommand]
+    private Task GenerateTableScriptAsync()
+    {
+        var schema = CurrentSchema;
+
+        if (schema is null || !IsConnected)
+        {
+            Fail("Select a table first.");
+            return Task.CompletedTask;
+        }
+
+        if (schema.Table.Kind != RelationKind.Table)
+        {
+            Fail($"{schema.Table.QualifiedName} is a view; only a table can be dropped and re-created.");
+            return Task.CompletedTask;
+        }
+
+        var limitText = RowInsertLimit.Trim();
+        var limit = 0;
+        if (IncludeRowInserts && limitText.Length > 0 && (!int.TryParse(limitText, out limit) || limit < 0))
+        {
+            Fail("The row limit has to be a whole number, or blank for every row.");
+            return Task.CompletedTask;
+        }
+
+        var provider = SelectedProvider;
+        var connectionString = EffectiveConnectionString;
+        var name = schema.Table.QualifiedName;
+        var options = new TableScriptOptions
+        {
+            IncludeRows = IncludeRowInserts,
+            MaxRows = limit,
+            SourceDescription = DescribeSource(),
+        };
+
+        // Created here, on the UI thread, so its reports come back to it.
+        var progress = new Progress<int>(rows => Report($"Scripting {name}: {rows:N0} row(s) so far…"));
+
+        return RunAsync($"Scripting {name}…", async ct =>
+        {
+            // Off the UI thread: a big table means a lot of string building.
+            var script = await Task.Run(
+                () => TableScripter.ScriptAsync(provider, connectionString, schema, options, progress, ct), ct);
+
+            _scriptedTable = schema.Table;
+            TableScript = script.Text;
+            TableScriptFileName = ScriptFileName(schema.Table);
+            HasTableScript = true;
+            SelectedTabIndex = TableScriptTabIndex;
+
+            var rows = script.RowCount is null
+                ? ""
+                : script.IsTruncated
+                    ? $", {script.RowsScripted:N0} of {script.RowCount:N0} rows"
+                    : $", {script.RowsScripted:N0} row(s)";
+            var notes = script.Notes.Count > 0 ? $" {script.Notes.Count} note(s) at the top of the script." : "";
+
+            Report($"Drop and re-create script for {name}{rows}.{notes}");
+        });
+    }
+
+    [RelayCommand]
+    private async Task CopyTableScriptAsync()
+    {
+        if (Shell is null || !HasTableScript)
+            return;
+
+        await Shell.CopyToClipboardAsync(TableScript);
+        Report($"{TableScriptFileName} copied to the clipboard.");
+    }
+
+    [RelayCommand]
+    private async Task SaveTableScriptAsync()
+    {
+        if (Shell is null || !HasTableScript)
+            return;
+
+        try
+        {
+            var path = await Shell.SaveTextFileAsync(TableScriptFileName, TableScript);
+
+            if (path is not null)
+                Report($"Saved to {path}.");
+        }
+        catch (Exception ex)
+        {
+            Fail($"Could not save: {ex.Message}");
+        }
+    }
+
+    /// <summary>"dbo.Orders.recreate.sql", with anything a file system would refuse replaced.</summary>
+    public static string ScriptFileName(TableRef table)
+    {
+        var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':', '*', '?', '"', '<', '>', '|']).ToHashSet();
+        var safe = new string(table.QualifiedName.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray());
+        return $"{safe}.recreate.sql";
+    }
+
+    private void ClearTableScript()
+    {
+        _scriptedTable = null;
+        TableScript = "";
+        TableScriptFileName = "";
+        HasTableScript = false;
     }
 
     [RelayCommand]
@@ -828,6 +976,7 @@ public partial class MainViewModel : ViewModelBase
         GeneratedCode = "";
         GeneratedFileName = "";
         HasOutput = false;
+        ClearTableScript();
     }
 
     private void RaiseConnectionShapeChanged()
@@ -839,6 +988,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(NeedsCredentials));
         OnPropertyChanged(nameof(DatabaseLabel));
         OnPropertyChanged(nameof(DatabaseListLabel));
+        OnPropertyChanged(nameof(ScriptLanguage));
     }
 
     private string DescribeSource()

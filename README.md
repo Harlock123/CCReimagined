@@ -9,8 +9,9 @@ Two things change here. It runs natively on macOS, Windows and Linux via Avaloni
 longer tied to one database engine: discovery and code generation both go through provider
 interfaces, so the tool can browse PostgreSQL and the class it writes can use Npgsql.
 
-This first cut focuses on the database orchestration — connect, browse, read schema, generate the
-data class. The original tool's other generators (XAML, WinForms, HTML/CSS, TypeScript, the LM
+It focuses on the database orchestration — connect, browse, read schema, generate the data class —
+and, since 1.2, writes a [drop and re-create script](#drop-and-re-create-scripts) for a table, with
+an INSERT for every row if you want the data back too. The original tool's other generators (XAML, WinForms, HTML/CSS, TypeScript, the LM
 Studio integration, the subnet scanner) are deliberately not carried over yet.
 
 ## Download
@@ -24,9 +25,16 @@ run `CCReimagined.App`. Each build is one self-contained file, so there is no .N
 | macOS | `osx-arm64` for Apple Silicon, `osx-x64` for Intel (.tar.gz) |
 | Linux | `linux-x64` or `linux-arm64` (.tar.gz) |
 
-The macOS builds are not signed or notarised, so clear the quarantine once before the first launch:
-`xattr -d com.apple.quarantine CCReimagined.App` (or allow it under System Settings → Privacy &
-Security). On Linux, `chmod +x CCReimagined.App` if your extractor dropped the executable bit.
+On macOS the archive holds `CCReimagined.app`, with its icon; drag it to Applications if you like.
+It is signed ad hoc but not with an Apple developer ID or notarised, so the first time macOS won't
+open it: choose **Done**, then **Open Anyway** under System Settings → Privacy & Security. If macOS
+says instead that it "is damaged", clear the download mark once:
+`xattr -dr com.apple.quarantine CCReimagined.app`.
+
+On Linux, `chmod +x CCReimagined.App` if your extractor dropped the executable bit. To put it in
+the app launcher with its icon, run `./CCReimagined.App install-desktop` once (it writes
+`~/.local/share/applications/ccreimagined.desktop` and the icon beside it, no root needed;
+`uninstall-desktop` takes them away). `CCReimagined.App --version` prints the version.
 
 ## Engines
 
@@ -74,7 +82,11 @@ src/CCReimagined.Core      provider-neutral model, schema discovery, code genera
   Model/                   ColumnInfo, TableSchema, ClrTypeKind, ConnectionSettings
   Providers/               IDatabaseProvider + one implementation per engine
   Codegen/                 ICodegenProfile + one profile per engine, SqlBuilder, the generator
+  Scripting/               SqlScriptDialect per engine, TableScripter (drop and re-create scripts)
+  Desktop/                 the Linux desktop entry behind install-desktop
 src/CCReimagined.App       Avalonia UI (MVVM, CommunityToolkit.Mvvm, SyntaxColorizer)
+  Assets/                  AppIcon.svg and make-icons.sh, which renders the .ico, .png and .icns
+packaging/macos/           Info.plist for CCReimagined.app
 tests/CCReimagined.Core.Tests
 ```
 
@@ -145,6 +157,37 @@ each is asked in the way that is actually reliable:
 Unknown is treated generously: the mutating methods are still generated, and the uncertainty is
 recorded in the warnings rather than capability being removed silently. The **Generate** tab has a
 three-state tick to overrule the database in either direction.
+
+## Drop and re-create scripts
+
+The **Table script** tab writes SQL that drops the selected table and creates it again exactly as
+it is now, in that engine's own dialect and syntax-highlighted. Tick **Include an INSERT for every
+row** and the script puts the data back too, keys included. **Row limit** scripts only the first
+rows by primary key (blank means every row). **Copy** and **Save as…** (a `.sql` file) take it
+from there; it is also under **Database › Script drop and re-create**.
+
+![A drop and re-create script](docs/images/table-script.png)
+
+What the script re-creates, per engine:
+
+| Engine | The definition comes from | Around the rows |
+| --- | --- | --- |
+| PostgreSQL | `pg_catalog`: columns, defaults, constraints, indexes, comments, owned `serial` sequences | `OVERRIDING SYSTEM VALUE` for `ALWAYS` identities, then `setval` so the sequence carries on after the highest key |
+| SQL Server | the `sys` views: collations, computed, sparse and temporal columns, constraints by name, filtered and included-column indexes | `SET IDENTITY_INSERT ON/OFF`; `GO` after each section |
+| MySQL / MariaDB | `SHOW CREATE TABLE` | `AUTO_INCREMENT` carries on by itself |
+| Oracle | `DBMS_METADATA.GET_DDL`, plus indexes and comments | an `ALWAYS` identity is switched to `BY DEFAULT` for the rows, then restarted after the highest key; `SET DEFINE OFF` first |
+| SQLite | the table's own `CREATE` text, its indexes and triggers | the rowid alias takes the scripted keys |
+
+Values are written so they read back identically: text with quotes, line breaks and characters
+beyond Latin-1, exact decimals and doubles, dates and times to the full precision the column
+holds, binary as hex. Computed and `rowversion` columns are left out of the INSERTs, because the
+database fills them in. The header says what the script will do and anything it could not
+include (triggers on SQL Server and MySQL, grants, a value it could not read), so the caveats
+travel with the file.
+
+The script drops before it creates, so it is meant for one table at a time: a table that another
+table's foreign key points to can't be dropped until that key is, and the header says so. A view
+can't be scripted this way; the button is off while one is selected.
 
 ## Oracle
 
@@ -238,14 +281,24 @@ Requires the .NET 10 SDK.
 
 ### Builds
 
-Every push to `main` runs the suite and cross-publishes all six targets; a `v*` tag does the
-same and attaches them to a GitHub release.
+Every push to `main` runs the suite and publishes all six targets; a `v*` tag does the same and
+attaches them to a GitHub release. Linux and Windows are cross-published from one Linux runner;
+macOS is built on a macos-15 runner, where `CCReimagined.app` can be signed and started.
+
+The program has its own icon: in the Windows `.exe`, in the window, in the macOS bundle and in the
+Linux desktop entry. All of them come from `src/CCReimagined.App/Assets/AppIcon.svg` (and
+`AppIcon-small.svg` for 24 px and under); after changing either, run `Assets/make-icons.sh`
+(needs `rsvg-convert` and ImageMagick) and commit what it writes.
 
 ```
 ./build.sh                              # all six targets, one self-contained file each
 ./build.sh --targets "win-x64 osx-arm64"
 ./build.sh --mode aot                   # native, this machine's OS only
 ```
+
+macOS targets come out as `CCReimagined.app` inside the archive. On a Mac, `build.sh` signs the
+bundle ad hoc, which Apple silicon needs before it will start a program; built anywhere else it
+is left unsigned, so build macOS releases on a Mac.
 
 | | x64 | arm64 |
 | --- | --- | --- |

@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
@@ -23,14 +24,19 @@ public sealed class AvaloniaShellServices : IShellServices
 
     public async Task<string?> SaveTextFileAsync(string suggestedFileName, string content)
     {
+        // The suggested name says what's being saved: a generated class or a SQL script.
+        var isSql = suggestedFileName.EndsWith(".sql", StringComparison.OrdinalIgnoreCase);
+
         var file = await _topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save generated class",
+            Title = isSql ? "Save SQL script" : "Save generated class",
             SuggestedFileName = suggestedFileName,
-            DefaultExtension = "cs",
+            DefaultExtension = isSql ? "sql" : "cs",
             FileTypeChoices =
             [
-                new FilePickerFileType("C# source") { Patterns = ["*.cs"] },
+                isSql
+                    ? new FilePickerFileType("SQL script") { Patterns = ["*.sql"] }
+                    : new FilePickerFileType("C# source") { Patterns = ["*.cs"] },
                 FilePickerFileTypes.All,
             ],
         });

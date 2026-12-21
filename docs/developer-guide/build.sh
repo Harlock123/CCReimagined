@@ -6,7 +6,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 out="$here/../CCReimagined-Developer-Guide.pdf"
 
-chrome="$(command -v chromium || command -v chromium-browser || command -v google-chrome || true)"
+chrome="$(command -v chromium || command -v chromium-browser || command -v google-chrome || command -v google-chrome-stable || true)"
 if [[ -z "$chrome" ]]; then
     echo "Chromium or Chrome is required to render the PDF." >&2
     exit 1

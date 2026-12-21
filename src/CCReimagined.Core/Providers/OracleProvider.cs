@@ -4,7 +4,7 @@ using Oracle.ManagedDataAccess.Client;
 
 namespace CCReimagined.Core.Providers;
 
-public sealed class OracleProvider : IDatabaseProvider
+public sealed partial class OracleProvider : IDatabaseProvider
 {
     public string Id => "oracle";
     public string DisplayName => "Oracle Database";

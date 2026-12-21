@@ -2,6 +2,11 @@
 #
 # Builds CCReimagined for every supported target.
 #
+# The macOS targets come out as CCReimagined.app, with the icon and Info.plist from
+# packaging/macos. On a Mac the bundle is signed ad hoc, which Apple silicon needs
+# before it will run anything; anywhere else it is left unsigned, so release builds
+# for macOS are made on a Mac (CI uses a macos-15 runner for them).
+#
 #   ./build.sh                     every target, one self-contained file each
 #   ./build.sh --mode aot          native builds, for this machine's OS only
 #   ./build.sh --targets "win-x64 osx-arm64"
@@ -29,7 +34,8 @@ PROJECT="src/CCReimagined.App/CCReimagined.App.csproj"
 ALL_TARGETS=(linux-x64 linux-arm64 win-x64 win-arm64 osx-x64 osx-arm64)
 
 MODE="single"
-VERSION="1.0.0"
+# The project's <Version>, unless --version says otherwise.
+VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$PROJECT")"
 OUTPUT="dist"
 TARGETS=("${ALL_TARGETS[@]}")
 
@@ -39,7 +45,7 @@ while [[ $# -gt 0 ]]; do
     --targets) read -ra TARGETS <<< "$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
     --out)     OUTPUT="$2"; shift 2 ;;
-    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -60,6 +66,7 @@ esac
 rid_os() { echo "${1%%-*}"; }
 
 mkdir -p "$OUTPUT"
+OUTPUT="$(cd "$OUTPUT" && pwd)"   # absolute, since the zip is made from inside the stage
 
 built=(); skipped=(); failed=()
 
@@ -73,6 +80,24 @@ os_name() {
 }
 
 # zip where it exists, Python's zipfile where it does not, tar as a last resort.
+# Wraps a macOS target's published files in CCReimagined.app, and signs it where codesign exists.
+make_app_bundle() {
+  local stage="$1" app="$1/CCReimagined.app"
+  # CFBundleVersion is numbers and dots only, so "1.2.0-dev+abc" goes in as "1.2.0".
+  local bundle_version="${VERSION%%[-+]*}"
+
+  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+  find "$stage" -mindepth 1 -maxdepth 1 ! -name CCReimagined.app -exec mv {} "$app/Contents/MacOS/" \;
+  chmod +x "$app/Contents/MacOS/CCReimagined.App"
+  cp src/CCReimagined.App/Assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+  sed "s/__VERSION__/$bundle_version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+
+  if command -v codesign > /dev/null; then
+    codesign --force --sign - "$app" > /dev/null 2>&1 &&
+      codesign --verify --deep --strict "$app" > /dev/null 2>&1
+  fi
+}
+
 make_zip() {
   local archive="$1" directory="$2"
 
@@ -134,13 +159,20 @@ for rid in "${TARGETS[@]}"; do
   rm -f "$stage"/*.pdb "$stage"/*.dbg "$stage"/*.dwarf
   rm -f "$stage.log"
 
+  if [[ "$target_os" == "osx" ]] && ! make_app_bundle "$stage"; then
+    echo "FAILED (could not build or sign CCReimagined.app)"
+    failed+=("$rid")
+    continue
+  fi
+
   # One archive per target, so a release has one file per platform either way.
   archive="$OUTPUT/CCReimagined-$VERSION-$rid"
 
-  if [[ "$target_os" == "win" ]] && make_zip "$(pwd)/$archive.zip" "$stage"; then
+  if [[ "$target_os" == "win" ]] && make_zip "$archive.zip" "$stage"; then
     archive="$archive.zip"
   else
-    tar -czf "$archive.tar.gz" -C "$stage" .
+    # COPYFILE_DISABLE keeps macOS's tar from adding ._ resource files.
+    COPYFILE_DISABLE=1 tar -czf "$archive.tar.gz" -C "$stage" .
     archive="$archive.tar.gz"
   fi
 

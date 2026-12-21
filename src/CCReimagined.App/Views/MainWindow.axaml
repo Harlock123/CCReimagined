@@ -9,7 +9,7 @@
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="820"
         x:Class="CCReimagined.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
+        Icon="/Assets/AppIcon.ico"
         Width="1280" Height="820"
         MinWidth="980" MinHeight="640"
         Title="CCReimagined — data class generator">
@@ -32,6 +32,10 @@
                                     Command="{Binding SaveCommand}" />
                     <NativeMenuItem Header="Copy generated class"
                                     Command="{Binding CopyCommand}" />
+                    <NativeMenuItem Header="Script drop and re-create"
+                                    Command="{Binding GenerateTableScriptCommand}" />
+                    <NativeMenuItem Header="Save table script..."
+                                    Command="{Binding SaveTableScriptCommand}" />
                     <NativeMenuItemSeparator />
                     <NativeMenuItem Header="Quit CCReimagined"
                                     Command="{Binding ExitCommand}" />
@@ -68,6 +72,8 @@
                           InputGesture="Ctrl+S" />
                 <MenuItem Header="_Copy generated class"
                           Command="{Binding CopyCommand}" />
+                <MenuItem Header="Save _table script..."
+                          Command="{Binding SaveTableScriptCommand}" />
                 <Separator />
                 <MenuItem Header="E_xit"
                           Command="{Binding ExitCommand}"
@@ -81,6 +87,9 @@
                 <Separator />
                 <MenuItem Header="_Generate class"
                           Command="{Binding GenerateCommand}" />
+                <MenuItem Header="_Script drop and re-create"
+                          Command="{Binding GenerateTableScriptCommand}"
+                          IsEnabled="{Binding CanScriptTable}" />
             </MenuItem>
         </Menu>
 
@@ -395,6 +404,55 @@
                                                       x:Name="GeneratedCodeEditor"
                                                       Text="{Binding GeneratedCode}"
                                                       Language="CSharp"
+                                                      SyntaxTheme="{Binding SelectedEditorTheme.Theme}"
+                                                      ShowLineNumbers="True"
+                                                      IsReadOnly="True"
+                                                      AcceptsReturn="True"
+                                                      AcceptsTab="True" />
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Table script">
+                    <Grid RowDefinitions="Auto,Auto,*" Margin="0,8,0,0">
+                        <WrapPanel Grid.Row="0" Margin="4,0,4,8" ItemSpacing="8" LineSpacing="6">
+                            <Button Content="Script drop and re-create" Classes="accent" Padding="14,6"
+                                    Command="{Binding GenerateTableScriptCommand}"
+                                    IsEnabled="{Binding CanScriptTable}"
+                                    ToolTip.Tip="Writes SQL that drops the selected table and creates it again as it is now: columns, keys, constraints and indexes." />
+                            <CheckBox Content="Include an INSERT for every row"
+                                      IsChecked="{Binding IncludeRowInserts}"
+                                      ToolTip.Tip="Adds one INSERT per row, keys included, so running the script puts the data back too." />
+                            <TextBlock Classes="label" Text="Row limit" />
+                            <TextBox Width="100" Text="{Binding RowInsertLimit}" Watermark="every row"
+                                     IsEnabled="{Binding IncludeRowInserts}"
+                                     ToolTip.Tip="Leave blank to script every row. A limit scripts the first rows by primary key." />
+                        </WrapPanel>
+
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="4,0,4,8">
+                            <TextBlock Classes="label" VerticalAlignment="Center"
+                                       Text="{Binding TableScriptFileName}" />
+                            <Button Content="Copy" Command="{Binding CopyTableScriptCommand}"
+                                    IsEnabled="{Binding HasTableScript}" />
+                            <Button Content="Save as…" Command="{Binding SaveTableScriptCommand}"
+                                    IsEnabled="{Binding HasTableScript}" />
+
+                            <TextBlock Classes="label" VerticalAlignment="Center"
+                                       Margin="12,0,0,0" Text="Theme" />
+                            <ComboBox Width="170"
+                                      ItemsSource="{Binding EditorThemes}"
+                                      SelectedItem="{Binding SelectedEditorTheme}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:EditorThemeOption">
+                                        <TextBlock Text="{Binding Name}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <sc:SyntaxHighlightingTextBox Grid.Row="2"
+                                                      x:Name="TableScriptEditor"
+                                                      Text="{Binding TableScript}"
+                                                      Language="{Binding ScriptLanguage}"
                                                       SyntaxTheme="{Binding SelectedEditorTheme.Theme}"
                                                       ShowLineNumbers="True"
                                                       IsReadOnly="True"

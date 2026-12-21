@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- CCReimagined's icon: a database table turned into code, on the dark panel the AVA apps share.
+       The source of AppIcon.ico, AppIcon.png and AppIcon.icns: run make-icons.sh after changing it.
+       AppIcon-small.svg is the same picture with fewer lines, for 24 px and under. -->
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24283b"/>
+      <stop offset="1" stop-color="#16161e"/>
+    </linearGradient>
+    <linearGradient id="drum" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3d59a1"/>
+      <stop offset="0.45" stop-color="#7aa2f7"/>
+      <stop offset="1" stop-color="#2a3a6b"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f3549"/>
+      <stop offset="1" stop-color="#1a1b26"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#panel)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="51.5" fill="none" stroke="#7aa2f7" stroke-opacity="0.55" stroke-width="5"/>
+
+  <!-- the database: a drum of three bands -->
+  <path d="M42 66 V170 A58 18 0 0 0 158 170 V66 Z" fill="url(#drum)"/>
+  <path d="M42 100 A58 18 0 0 0 158 100 M42 135 A58 18 0 0 0 158 135" fill="none" stroke="#1a1b26" stroke-opacity="0.65" stroke-width="6"/>
+  <ellipse cx="100" cy="66" rx="58" ry="18" fill="#a9c4ff"/>
+  <ellipse cx="100" cy="66" rx="58" ry="18" fill="none" stroke="#c0caf5" stroke-width="3"/>
+
+  <!-- the code it becomes -->
+  <rect x="118" y="124" width="114" height="100" rx="24" fill="url(#badge)" stroke="#9ece6a" stroke-width="5"/>
+  <g fill="none" stroke="#9ece6a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M160 146 Q148 146 148 158 V166 Q148 174 140 174 Q148 174 148 182 V190 Q148 202 160 202"/>
+    <path d="M190 146 Q202 146 202 158 V166 Q202 174 210 174 Q202 174 202 182 V190 Q202 202 190 202"/>
+  </g>
+  <circle cx="175" cy="174" r="7" fill="#bb9af7"/>
+</svg>

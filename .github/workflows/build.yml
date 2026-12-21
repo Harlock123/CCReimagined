@@ -1,8 +1,9 @@
 name: build
 
-# The .NET SDK cross-publishes self-contained apps from any host, so all six
-# targets are built on one runner. Each comes out as a single executable with
-# the runtime and Avalonia's native libraries inside it.
+# The .NET SDK cross-publishes self-contained apps from any host, so the Linux
+# and Windows targets are built on one runner; macOS is built on a Mac so its
+# app bundle can be signed. Each comes out as a single executable with the
+# runtime and Avalonia's native libraries inside it.
 #
 # Ahead-of-time compilation is the exception: it cannot cross operating systems,
 # and it leaves libSkiaSharp and libHarfBuzzSharp beside the executable rather
@@ -142,15 +143,53 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build every target
+      # macOS is built on a Mac (the next job), where the app bundle can be signed.
+      - name: Build the Linux and Windows targets
         run: |
           version="${GITHUB_REF_NAME#v}"
           [[ "$GITHUB_REF_TYPE" == "tag" ]] || version="0.0.0-dev+${GITHUB_SHA::7}"
-          ./build.sh --version "$version"
+          ./build.sh --targets "linux-x64 linux-arm64 win-x64 win-arm64" --version "$version"
+
+      - name: Check the Linux build starts
+        run: dist/linux-x64/CCReimagined.App --version
 
       - uses: actions/upload-artifact@v4
         with:
           name: CCReimagined
+          path: dist/CCReimagined-*
+
+  # Apple silicon won't run an unsigned program, and only a Mac has codesign, so the
+  # CCReimagined.app bundles are built and signed (ad hoc) here.
+  single-file-mac:
+    name: single file (macOS)
+    needs: test
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build CCReimagined.app for both processors
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$GITHUB_REF_TYPE" == "tag" ]] || version="0.0.0-dev+${GITHUB_SHA::7}"
+          ./build.sh --targets "osx-x64 osx-arm64" --version "$version"
+
+      - name: Check the bundles are signed, and the arm64 one starts
+        run: |
+          for rid in osx-x64 osx-arm64; do
+            app="dist/$rid/CCReimagined.app"
+            plutil -lint "$app/Contents/Info.plist"
+            codesign --verify --deep --strict --verbose=2 "$app"
+          done
+          dist/osx-arm64/CCReimagined.app/Contents/MacOS/CCReimagined.App --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CCReimagined-macos
           path: dist/CCReimagined-*
 
   native:
@@ -192,7 +231,7 @@ jobs:
           path: dist/CCReimagined-*
 
   release:
-    needs: single-file
+    needs: [single-file, single-file-mac]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

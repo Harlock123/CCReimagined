@@ -370,7 +370,7 @@ if (generatedKey.Value is { } returned &amp;&amp; returned is not DBNull)
 
     <figure>
       <div class="crop" style="--iw:2624;--ih:1648;--sx:689;--sy:460;--cw:1883;--ch:415">
-        <img src="images/oracle-readonly-view.png" alt="An aggregating Oracle view reported as read-only">
+        <img src="../images/oracle-readonly-view.png" alt="An aggregating Oracle view reported as read-only">
       </div>
       <figcaption>
         An aggregating view on Oracle. The summary line reads
@@ -435,6 +435,43 @@ if (generatedKey.Value is { } returned &amp;&amp; returned is not DBNull)
   </section>
 
   <section>
+    <h3>Drop and re-create scripts</h3>
+    <p>
+      The <b>Table script</b> tab writes SQL that drops the selected table and creates it again as it
+      is now: columns, defaults, keys, constraints, indexes and comments, in that engine's own dialect,
+      syntax-highlighted. Tick <b>Include an INSERT for every row</b> and the script puts the data back
+      too, keys included; <b>Row limit</b> takes only the first rows by primary key. <b>Copy</b> and
+      <b>Save as…</b> write it out as a <code>.sql</code> file.
+    </p>
+    <figure>
+      <div class="crop" style="--iw:1312;--ih:1000;--sx:328;--sy:230;--cw:984;--ch:722">
+        <img src="../images/table-script.png" alt="The Table script tab showing a drop and re-create script with an INSERT per row">
+      </div>
+      <figcaption>
+        A SQLite table scripted with its rows. The header says what running it does and anything it
+        could not include, so the caveats travel with the file.
+      </figcaption>
+    </figure>
+    <table>
+      <thead><tr><th style="width:24%">Engine</th><th>Keys and counters across the reload</th></tr></thead>
+      <tbody>
+        <tr><td>PostgreSQL</td><td><code>OVERRIDING SYSTEM VALUE</code> for <code>ALWAYS</code> identities; <code>setval</code> afterwards so the sequence carries on past the highest key</td></tr>
+        <tr><td>SQL Server</td><td><code>SET IDENTITY_INSERT</code> around the rows; <code>GO</code> after each section</td></tr>
+        <tr><td>MySQL / MariaDB</td><td><code>AUTO_INCREMENT</code> carries on by itself</td></tr>
+        <tr><td>Oracle</td><td>An <code>ALWAYS</code> identity becomes <code>BY DEFAULT</code> for the rows, then restarts after the highest key</td></tr>
+        <tr><td>SQLite</td><td>The rowid alias takes the scripted keys</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Values read back identically: awkward text, exact decimals and doubles, dates and times to the
+      column's full precision, binary as hex. Computed and <code>rowversion</code> columns are left out
+      of the INSERTs because the database fills them in. The suite proves this on every engine by
+      scripting a table of awkward values, running the script twice and comparing the definition and
+      every value before and after.
+    </p>
+  </section>
+
+  <section>
     <h2>Running it yourself</h2>
     <p>The repository is <code>Harlock123/CCReimagined</code>. You need the .NET 10 SDK and nothing else.</p>
 <pre><i># build and run the app</i>
@@ -456,7 +493,7 @@ docker compose --profile oracle up -d      <i># Oracle, native on arm64 too</i>
       <tbody>
         <tr><td><code>Ctrl+S</code> / <code>Cmd+S</code></td><td>Save the generated class to a file</td></tr>
         <tr><td><code>Ctrl+Q</code> / <code>Cmd+Q</code></td><td>Quit — also <b>File &rsaquo; Exit</b></td></tr>
-        <tr><td><b>Database</b> menu</td><td>Connect, Disconnect, Generate class</td></tr>
+        <tr><td><b>Database</b> menu</td><td>Connect, Disconnect, Generate class, Script drop and re-create</td></tr>
       </tbody>
     </table>
 
