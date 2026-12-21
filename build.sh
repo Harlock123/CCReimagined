@@ -81,20 +81,29 @@ os_name() {
 
 # zip where it exists, Python's zipfile where it does not, tar as a last resort.
 # Wraps a macOS target's published files in CCReimagined.app, and signs it where codesign exists.
+#
+# The bundle is put together beside the stage, not in it: macOS's file system ignores case, so the
+# folder CCReimagined.app and the program CCReimagined.App would be one name there. Each step is
+# checked by hand because bash ignores set -e in a function called from an if.
 make_app_bundle() {
-  local stage="$1" app="$1/CCReimagined.app"
+  local stage="$1" work="$1.bundle"
+  local app="$work/CCReimagined.app"
   # CFBundleVersion is numbers and dots only, so "1.2.0-dev+abc" goes in as "1.2.0".
   local bundle_version="${VERSION%%[-+]*}"
 
-  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-  find "$stage" -mindepth 1 -maxdepth 1 ! -name CCReimagined.app -exec mv {} "$app/Contents/MacOS/" \;
-  chmod +x "$app/Contents/MacOS/CCReimagined.App"
-  cp src/CCReimagined.App/Assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-  sed "s/__VERSION__/$bundle_version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+  rm -rf "$work" &&
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" &&
+    find "$stage" -mindepth 1 -maxdepth 1 -exec mv {} "$app/Contents/MacOS/" \; &&
+    chmod +x "$app/Contents/MacOS/CCReimagined.App" &&
+    cp src/CCReimagined.App/Assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns" &&
+    sed "s/__VERSION__/$bundle_version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist" &&
+    rmdir "$stage" &&
+    mv "$work" "$stage" || return 1
 
+  app="$stage/CCReimagined.app"
   if command -v codesign > /dev/null; then
     codesign --force --sign - "$app" > /dev/null 2>&1 &&
-      codesign --verify --deep --strict "$app" > /dev/null 2>&1
+      codesign --verify --deep --strict "$app" > /dev/null 2>&1 || return 1
   fi
 }
 
