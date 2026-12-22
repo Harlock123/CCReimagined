@@ -44,6 +44,13 @@
         </NativeMenu>
     </NativeMenu.Menu>
 
+    <Window.Resources>
+        <!-- Fluent's tab headers are 24 px with 12 px each side, which wraps the fifth tab onto a
+             second line once the window is half a screen wide (a Hyprland tile). -->
+        <x:Double x:Key="TabItemHeaderFontSize">15</x:Double>
+        <Thickness x:Key="TabItemHeaderMargin">8,0</Thickness>
+    </Window.Resources>
+
     <Window.Styles>
         <Style Selector="TextBlock.label">
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -192,7 +199,13 @@
         </Border>
 
         <!-- ================================================ main work area -->
-        <Grid Grid.Row="2" Margin="8,4" ColumnDefinitions="300,8,*">
+        <!-- The rail is 300 wide when there's room and gives up to 80 of it to the tabs when there isn't. -->
+        <Grid Grid.Row="2" Margin="8,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="220" MaxWidth="300" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="3*" />
+            </Grid.ColumnDefinitions>
 
             <!-- left: databases and relations -->
             <Border Grid.Column="0" Classes="panel">
