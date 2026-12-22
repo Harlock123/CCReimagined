@@ -52,6 +52,10 @@
     </Window.Resources>
 
     <Window.Styles>
+        <!-- Fluent pads a column header 12 px on the left, which cut "Null" and "List param" short. -->
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="Padding" Value="8,0,0,0" />
+        </Style>
         <Style Selector="TextBlock.label">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Opacity" Value="0.75" />
@@ -130,7 +134,17 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid ColumnDefinitions="Auto,220,Auto,*,Auto,90,Auto" ColumnSpacing="8">
+                <!-- In a narrow window the engine list gives up some width to the server name. -->
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" MinWidth="190" MaxWidth="220" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="72" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Classes="label" Text="Engine" />
                     <ComboBox Grid.Column="1"
                               ItemsSource="{Binding Providers}"
@@ -162,12 +176,23 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid ColumnDefinitions="Auto,*,Auto,160,Auto,160,Auto" ColumnSpacing="8">
+                <!-- The path, user and password share what's left, the path the most of it, so none of
+                     them collapses when the window is narrow. -->
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="3*" MinWidth="150" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" MinWidth="70" MaxWidth="160" />
+                        <ColumnDefinition Width="*" MinWidth="70" MaxWidth="160" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Classes="label" Text="{Binding DatabaseLabel}" />
                     <!-- The Browse button only appears for a file-backed engine such as SQLite. -->
                     <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
                         <TextBox Grid.Column="0" Text="{Binding DatabaseOrPath}"
-                                 Watermark="leave blank to browse the server's databases" />
+                                 Watermark="blank lists the server's databases"
+                                 ToolTip.Tip="Leave it blank to list the server's databases on the left, or name one to open it." />
                         <Button Grid.Column="1" Content="Browse..."
                                 Command="{Binding BrowseDatabaseFileCommand}"
                                 IsVisible="{Binding DatabaseIsFilePath}" />
@@ -179,10 +204,10 @@
 
                     <TextBox Grid.Column="3" Text="{Binding UserName}" Watermark="user"
                              IsEnabled="{Binding NeedsCredentials}" />
-                    <TextBox Grid.Column="5" Text="{Binding Password}" Watermark="password"
+                    <TextBox Grid.Column="4" Text="{Binding Password}" Watermark="password"
                              PasswordChar="•" IsEnabled="{Binding NeedsCredentials}" />
 
-                    <CheckBox Grid.Column="6" Content="Trust cert"
+                    <CheckBox Grid.Column="5" Content="Trust cert"
                               IsChecked="{Binding TrustServerCertificate}" />
                 </Grid>
 
@@ -254,6 +279,8 @@
                         <TextBlock Grid.Row="0" Classes="label" Margin="4,0,0,8"
                                    Text="{Binding SchemaSummary}" TextWrapping="Wrap" />
 
+                        <!-- Below the columns' minimum widths the grid scrolls sideways rather than
+                             cutting its headers short. -->
                         <DataGrid Grid.Row="1"
                                   ItemsSource="{Binding Columns}"
                                   AutoGenerateColumns="False"
@@ -262,19 +289,19 @@
                                   GridLinesVisibility="Horizontal"
                                   HeadersVisibility="Column">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Column" Width="2*" IsReadOnly="True"
+                                <DataGridTextColumn Header="Column" Width="2*" MinWidth="110" IsReadOnly="True"
                                                     Binding="{Binding Name}" />
-                                <DataGridTextColumn Header="Database type" Width="1.4*" IsReadOnly="True"
+                                <DataGridTextColumn Header="Database type" Width="1.4*" MinWidth="135" IsReadOnly="True"
                                                     Binding="{Binding TypeDisplay}" />
-                                <DataGridTextColumn Header="C# type" Width="1.2*" IsReadOnly="True"
+                                <DataGridTextColumn Header="C# type" Width="1.2*" MinWidth="95" IsReadOnly="True"
                                                     Binding="{Binding ClrTypeDisplay}" />
-                                <DataGridCheckBoxColumn Header="Null" Width="60" IsReadOnly="True"
+                                <DataGridCheckBoxColumn Header="Null" Width="64" MinWidth="64" IsReadOnly="True"
                                                         Binding="{Binding IsNullable}" />
-                                <DataGridCheckBoxColumn Header="Key" Width="60"
+                                <DataGridCheckBoxColumn Header="Key" Width="60" MinWidth="60"
                                                         Binding="{Binding IsKey}" />
-                                <DataGridCheckBoxColumn Header="List param" Width="90"
+                                <DataGridCheckBoxColumn Header="List param" Width="100" MinWidth="100"
                                                         Binding="{Binding IsListParameter}" />
-                                <DataGridTextColumn Header="Notes" Width="1.6*" IsReadOnly="True"
+                                <DataGridTextColumn Header="Notes" Width="1.6*" MinWidth="100" IsReadOnly="True"
                                                     Binding="{Binding Notes}" />
                             </DataGrid.Columns>
                         </DataGrid>

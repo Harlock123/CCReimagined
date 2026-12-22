@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- The release version. The program prints it when asked for its version, and build.sh names the archives after it. A v* tag overrides it in CI. -->
-    <Version>1.2.1</Version>
+    <Version>1.2.2</Version>
     <!-- The .exe's icon on Windows (Explorer, shortcuts, the taskbar). Assets/make-icons.sh makes it from AppIcon.svg. -->
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
