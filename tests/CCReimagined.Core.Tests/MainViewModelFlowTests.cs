@@ -286,6 +286,40 @@ public sealed class MainViewModelFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_table_script_too_long_to_colour_is_shown_plain()
+    {
+        // Enough rows to pass the limit: colouring this many with SyntaxColorizer 1.0.2 froze the window.
+        await ExecuteAsync(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) " +
+            "INSERT INTO Member (LastName, ProgramCode) SELECT 'Watson ' || i, 'A1' FROM n");
+
+        var vm = ConnectedToSqlite();
+        await vm.ConnectCommand.ExecuteAsync(null);
+        vm.SelectedRelation = vm.Relations.First(r => r.Display == "Member");
+        await vm.PendingWork;
+
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.IncludeRowInserts = true;
+        await vm.GenerateTableScriptCommand.ExecuteAsync(null);
+
+        Assert.False(vm.StatusIsError, vm.StatusMessage);
+        Assert.True(vm.TableScript.Length > MainViewModel.ColouredScriptLimit);
+        Assert.True(vm.TableScriptIsPlain);
+        Assert.Equal(SyntaxColorizer.SyntaxLanguage.None, vm.ScriptLanguage);
+        Assert.Contains(nameof(MainViewModel.ScriptLanguage), raised);
+        Assert.Contains("without colouring", vm.StatusMessage);
+
+        // A short script is coloured again.
+        vm.IncludeRowInserts = false;
+        await vm.GenerateTableScriptCommand.ExecuteAsync(null);
+
+        Assert.False(vm.TableScriptIsPlain);
+        Assert.Equal(SyntaxColorizer.SyntaxLanguage.MsSql, vm.ScriptLanguage);
+    }
+
+    [Fact]
     public async Task Table_script_without_rows_leaves_the_inserts_out()
     {
         await ExecuteAsync("INSERT INTO Member (LastName) VALUES ('Watson')");

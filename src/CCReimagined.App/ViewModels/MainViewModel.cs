@@ -276,9 +276,28 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>A table is selected (a view can't be dropped and re-created) and nothing else is running.</summary>
     public bool CanScriptTable => CurrentSchema?.Table.Kind == RelationKind.Table && IsConnected;
 
-    /// <summary>SyntaxColorizer has T-SQL and PL/SQL; T-SQL's keywords cover the other engines' DDL and INSERTs.</summary>
+    /// <summary>
+    /// Scripts longer than this are shown without colouring. SyntaxColorizer 1.0.2 tokenizes in time
+    /// quadratic in the text's length, on the UI thread: 20,000 rows of INSERTs froze the window for minutes.
+    /// </summary>
+    public const int ColouredScriptLimit = 200_000;
+
+    /// <summary>The script is shown without colouring, because it's over <see cref="ColouredScriptLimit"/>.</summary>
+    public bool TableScriptIsPlain => TableScript.Length > ColouredScriptLimit;
+
+    /// <summary>
+    /// SyntaxColorizer has T-SQL and PL/SQL; T-SQL's keywords cover the other engines' DDL and INSERTs.
+    /// None for a script too long to colour.
+    /// </summary>
     public SyntaxLanguage ScriptLanguage =>
-        SelectedProvider.Id == "oracle" ? SyntaxLanguage.OracleSql : SyntaxLanguage.MsSql;
+        TableScriptIsPlain ? SyntaxLanguage.None
+        : SelectedProvider.Id == "oracle" ? SyntaxLanguage.OracleSql : SyntaxLanguage.MsSql;
+
+    partial void OnTableScriptChanged(string value)
+    {
+        OnPropertyChanged(nameof(TableScriptIsPlain));
+        OnPropertyChanged(nameof(ScriptLanguage));
+    }
 
     partial void OnCurrentSchemaChanged(TableSchema? value)
     {
@@ -536,8 +555,9 @@ public partial class MainViewModel : ViewModelBase
                     ? $", {script.RowsScripted:N0} of {script.RowCount:N0} rows"
                     : $", {script.RowsScripted:N0} row(s)";
             var notes = script.Notes.Count > 0 ? $" {script.Notes.Count} note(s) at the top of the script." : "";
+            var plain = TableScriptIsPlain ? " Shown without colouring, as it's too long to colour quickly." : "";
 
-            Report($"Drop and re-create script for {name}{rows}.{notes}");
+            Report($"Drop and re-create script for {name}{rows}.{notes}{plain}");
         });
     }
 
