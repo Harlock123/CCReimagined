@@ -286,9 +286,11 @@ public sealed class MainViewModelFlowTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_table_script_too_long_to_colour_is_shown_plain()
+    public async Task A_long_table_script_is_coloured_quickly()
     {
-        // Enough rows to pass the limit: colouring this many with SyntaxColorizer 1.0.2 froze the window.
+        // SyntaxColorizer 1.0.2 tokenized in time quadratic in the text's length, on the UI thread:
+        // 20,000 rows of INSERTs froze the window for minutes. 1.2.1 is linear; this script took about
+        // 30 seconds on 1.0.2 and takes well under one on 1.2.1.
         await ExecuteAsync(
             "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) " +
             "INSERT INTO Member (LastName, ProgramCode) SELECT 'Watson ' || i, 'A1' FROM n");
@@ -298,25 +300,22 @@ public sealed class MainViewModelFlowTests : IAsyncLifetime
         vm.SelectedRelation = vm.Relations.First(r => r.Display == "Member");
         await vm.PendingWork;
 
-        var raised = new List<string?>();
-        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
-
         vm.IncludeRowInserts = true;
         await vm.GenerateTableScriptCommand.ExecuteAsync(null);
 
         Assert.False(vm.StatusIsError, vm.StatusMessage);
-        Assert.True(vm.TableScript.Length > MainViewModel.ColouredScriptLimit);
-        Assert.True(vm.TableScriptIsPlain);
-        Assert.Equal(SyntaxColorizer.SyntaxLanguage.None, vm.ScriptLanguage);
-        Assert.Contains(nameof(MainViewModel.ScriptLanguage), raised);
-        Assert.Contains("without colouring", vm.StatusMessage);
-
-        // A short script is coloured again.
-        vm.IncludeRowInserts = false;
-        await vm.GenerateTableScriptCommand.ExecuteAsync(null);
-
-        Assert.False(vm.TableScriptIsPlain);
+        Assert.Contains("5,000 row(s)", vm.StatusMessage);
         Assert.Equal(SyntaxColorizer.SyntaxLanguage.MsSql, vm.ScriptLanguage);
+
+        var tokenizer = SyntaxColorizer.Tokenization.TokenizerFactory.GetTokenizer(vm.ScriptLanguage)!;
+        tokenizer.Tokenize("SELECT 1;").Count(); // compile the patterns outside the timing
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var tokens = tokenizer.Tokenize(vm.TableScript).Count();
+        watch.Stop();
+
+        Assert.True(tokens > 50_000, $"{tokens} tokens");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"Tokenizing took {watch.Elapsed}");
     }
 
     [Fact]

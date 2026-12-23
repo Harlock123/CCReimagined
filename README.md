@@ -315,8 +315,8 @@ it cannot cross operating systems, so CI treats it as an opt-in extra rather tha
 ### A note on the Avalonia version
 
 The app is pinned to **Avalonia 11.3** rather than 12, because the generated-code editor uses
-[SyntaxColorizer](https://github.com/Harlock123/SyntaxColorizer), whose published package (1.0.2)
-is built against Avalonia 11. The library's source retargets to Avalonia 12 + AvaloniaEdit 12
+[SyntaxColorizer](https://github.com/Harlock123/SyntaxColorizer), whose package (1.2.1, kept in
+`packages/local` rather than fetched from nuget.org) is built against Avalonia 11. The library's source retargets to Avalonia 12 + AvaloniaEdit 12
 without a single code change, so moving this app to 12 is a matter of publishing a v12 build of
 that package first. `Avalonia.Controls.DataGrid` tops out at 11.3.13 on the 11.x line while the
 rest sit at 11.3.22 — that combination is deliberate, since 11.3.22 pulls a patched

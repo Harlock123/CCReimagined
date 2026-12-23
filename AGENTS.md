@@ -73,10 +73,11 @@ for SQL Server.
   ones inside a raw connection string. Keep it that way for any new field.
 - **Avalonia stays on 11.3** until SyntaxColorizer ships a build for Avalonia 12. `Avalonia.Controls.DataGrid` is
   11.3.13 on purpose, while the rest are 11.3.22.
-- **Long scripts are shown plain.** Over `MainViewModel.ColouredScriptLimit` (200,000 characters),
-  `ScriptLanguage` is `None`. SyntaxColorizer 1.0.2 colours in time quadratic in the text's length, on the UI
-  thread, so a 20,000-row script froze the window for minutes. SyntaxColorizer 1.2.1 fixes that; the limit can
-  go once the app is on it.
+- **SyntaxColorizer comes from `packages/local`.** `nuget.config` maps that one package to the `.nupkg` kept in
+  the repo; everything else comes from nuget.org. To move to a new version, copy its `.nupkg` from a
+  [SyntaxColorizer release](https://github.com/Harlock123/SyntaxColorizer/releases) into `packages/local`,
+  delete the old one, and change the version in `CCReimagined.App.csproj`. Keep at least 1.2.1: before it,
+  colouring was quadratic in the text's length, and a 20,000-row script froze the window for minutes.
 - **Tests never touch the user's profiles.** Profiles live in `connections.json` under `CCReimagined` in
   `SpecialFolder.ApplicationData`. Every view model in the tests gets a store under a temp path.
 - **Line endings.** Most files are LF, but a few in `src/CCReimagined.App` are CRLF. Keep each file's existing
